@@ -103,7 +103,7 @@ Perguntas que guiaram a solução:
 | Canais de entrada | Formulário/site (Webhook) · WhatsApp (WhatsApp Cloud API, da Meta) |
 | Registro | Google Sheets |
 | Notificação | Gmail |
-| Testes | pytest · FastAPI TestClient (44 testes que não chamam o Gemini: API, validação, fallback e integridade do fluxo exportado) · GitHub Actions |
+| Testes | pytest · FastAPI TestClient (45 testes que não chamam o Gemini: API, validação, fallback e integridade da entrega) · GitHub Actions |
 | Infra (diferencial) | Docker · Docker Compose (API + n8n + túnel opcional para o WhatsApp) |
 
 ## 5. Funcionamento do sistema
@@ -321,6 +321,8 @@ Na demo ([demo/index.html](demo/index.html)), o botão **Testar chave e listar m
 
 As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [docs/prints/README.md](docs/prints/README.md).
 
+> **Como estes prints foram gerados:** n8n 2.49.6 rodando localmente (sem Docker, por isso a URL da API aparece como `http://127.0.0.1:8000`), com as 13 mensagens de [exemplos/](exemplos/) disparadas pelos scripts `enviar_exemplos.py` e `simular_whatsapp.py`. A API estava em `IA_MODO=simulado` (por isso `"origem": "simulado"`), e os seis nodes do Google (planilha e e-mails) estavam desativados por falta de credenciais: eles aparecem como *Deactivated* e só repassam os dados. A configuração de cada um continua visível nos prints.
+
 ### 7.1 Fluxo completo
 ![Fluxo completo no n8n](docs/prints/01-fluxo-completo.png)
 *Todos os nodes conectados: as duas entradas (formulário e WhatsApp), a classificação pela API e os quatro ramos paralelos (resposta ao cliente, planilha, revisão e roteamento por setor).*
@@ -328,8 +330,10 @@ As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [doc
 ### 7.2 Execuções bem-sucedidas
 | Entrada | Print |
 |---|---|
-| Mensagem do formulário | ![Execução iniciada pelo formulário](docs/prints/02-execucao-formulario.png) |
-| Mensagem do WhatsApp | ![Execução iniciada pelo WhatsApp](docs/prints/03-execucao-whatsapp.png) |
+| Mensagem do formulário (Ana, cobrança duplicada: financeiro, urgente, vai para revisão) | ![Execução iniciada pelo formulário](docs/prints/02-execucao-formulario.png) |
+| Mensagem do WhatsApp (Ivo, boleto pago no Pix: financeiro, alta) | ![Execução iniciada pelo WhatsApp](docs/prints/03-execucao-whatsapp.png) |
+
+Em verde, o caminho que cada mensagem percorreu. O formulário sai por *Responde ao cliente*; o WhatsApp, por *WhatsApp - Responde ao cliente*.
 
 ### 7.3 Configuração dos nodes
 | Node | Print | O que mostra |
@@ -341,24 +345,23 @@ As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [doc
 | Extrai dados do WhatsApp | ![](docs/prints/08-node-extrai-whatsapp.png) | Código que lê o formato da Meta e ignora avisos sem mensagem. |
 | Normaliza dados | ![](docs/prints/09-node-normaliza.png) | Expressões que geram `id` e `recebido_em` e limpam os campos. |
 | Classificar com IA (API) | ![](docs/prints/10-node-classificar-ia.png) | URL da API, corpo JSON, timeout e a saída com o JSON da IA. |
-| Classificação de contingência | ![](docs/prints/11-node-contingencia.png) | Campos usados quando a API não responde. |
+| Classificação de contingência | ![](docs/prints/11-node-contingencia.png) | Executado de verdade: um formulário sem e-mail nem telefone foi recusado pela API (422) e o fluxo seguiu pela saída de erro, mandando a mensagem para revisão humana. |
 | Monta registro | ![](docs/prints/12-node-monta-registro.png) | União dos dados do cliente com a classificação e a mensagem com protocolo. |
 | Canal de resposta | ![](docs/prints/13-node-canal-resposta.png) | Regras que escolhem formulário ou WhatsApp. |
 | Responde ao cliente | ![](docs/prints/14-node-responde-cliente.png) | JSON devolvido para quem chamou o webhook. |
-| WhatsApp - Responde ao cliente | ![](docs/prints/15-node-whatsapp-responde.png) | Chamada à API da Meta, credencial e corpo da mensagem. |
-| Registra na planilha | ![](docs/prints/16-node-planilha.png) | Operação *Append*, aba `Atendimentos` e mapeamento das colunas. |
+| WhatsApp - Responde ao cliente | ![](docs/prints/15-node-whatsapp-responde.png) | Chamada à API da Meta, credencial e corpo da mensagem. Sem a credencial da Meta o envio falha (`Credentials not found`) e, como esperado, o fluxo continua. |
+| Registra na planilha | ![](docs/prints/16-node-planilha.png) | Operação *Append Row*, aba `Atendimentos` e mapeamento das colunas. |
 | Precisa de revisão? | ![](docs/prints/17-node-precisa-revisao.png) | Condição `revisao_humana == true`. |
 | Roteia por setor | ![](docs/prints/18-node-roteia-setor.png) | Uma regra para cada setor. |
 | E-mail (setor) | ![](docs/prints/19-node-email.png) | Destinatário, assunto e corpo com expressões. |
-| WhatsApp - Verificação | ![](docs/prints/20-node-whatsapp-verificacao.png) | Conferência do token e devolução do desafio da Meta. |
+| WhatsApp - Verificação | ![](docs/prints/20-node-whatsapp-verificacao.png) | Conferência do token e devolução do desafio da Meta. No print, uma chamada com token errado é recusada com 403. |
 
 ### 7.4 Resultados
 | Etapa | Print |
 |---|---|
-| Saída da API (JSON da IA) | ![](docs/prints/21-saida-api.png) |
-| Planilha preenchida | ![](docs/prints/22-planilha.png) |
-| E-mails recebidos por setor | ![](docs/prints/23-emails.png) |
-| Conversa no WhatsApp | ![](docs/prints/24-whatsapp-conversa.png) |
+| Saída da API (JSON validado), chamada pelo Swagger com uma mensagem informal de WhatsApp | ![](docs/prints/21-saida-api.png) |
+
+Os dados processados em cada etapa aparecem também nos painéis *Input* e *Output* dos prints da seção 7.3. Os prints da planilha preenchida, da caixa de e-mail e da conversa real no WhatsApp dependem das credenciais do Google e da Meta (seções 6.4 e 6.5) e ainda não foram incluídos.
 
 ---
 
@@ -378,7 +381,7 @@ As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [doc
 │   └── config.py        # variáveis de ambiente
 ├── tests/
 │   ├── test_api.py      # 38 testes da API, sem chamar o Gemini
-│   └── test_entrega.py  # 6 testes: fluxo do n8n íntegro, sem segredos, .env.example completo
+│   └── test_entrega.py  # 7 testes: fluxo do n8n íntegro, sem segredos, prints sem link quebrado
 ├── n8n/workflow.json    # fluxo do n8n (22 nodes)
 ├── exemplos/
 │   ├── mensagens.json          # 13 mensagens de teste (formulário e WhatsApp)

@@ -60,6 +60,14 @@ def test_repositorio_sem_env_nem_chaves():
         assert not padrao.search(arquivo.read_text(encoding="utf-8", errors="ignore")), f"possível chave em {arquivo}"
 
 
+def test_readme_nao_tem_imagem_quebrada():
+    readme = (RAIZ / "README.md").read_text(encoding="utf-8")
+    imagens = re.findall(r"!\[[^\]]*\]\(([^)\s]+)\)", readme)
+    assert imagens, "o README precisa mostrar os prints do fluxo"
+    faltando = [i for i in imagens if not i.startswith("http") and not (RAIZ / i).is_file()]
+    assert not faltando, f"imagens citadas no README que não existem: {faltando}"
+
+
 def test_env_example_lista_todas_as_variaveis_da_api():
     usadas = set(re.findall(r'_(?:texto|inteiro|decimal)\("([A-Z_]+)"', (RAIZ / "app" / "config.py").read_text("utf-8")))
     exemplo = set(re.findall(r"^([A-Z_]+)=", (RAIZ / ".env.example").read_text("utf-8"), re.MULTILINE))
