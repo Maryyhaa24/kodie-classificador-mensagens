@@ -99,11 +99,11 @@ Perguntas que guiaram a solução:
 |---|---|
 | IA | Google Gemini (SDK `google-genai`) com saída JSON estruturada (`response_schema`) |
 | Back-end | Python 3.12 · FastAPI · Pydantic v2 · Uvicorn |
-| Automação | n8n 2 (Webhook, Edit Fields, Code, HTTP Request, IF, Switch, Google Sheets, Gmail, Respond to Webhook) |
+| Automação | n8n 2.49.6 (Webhook, Edit Fields, Code, HTTP Request, IF, Switch, Google Sheets, Gmail, Respond to Webhook) |
 | Canais de entrada | Formulário/site (Webhook) · WhatsApp (WhatsApp Cloud API, da Meta) |
 | Registro | Google Sheets |
 | Notificação | Gmail |
-| Testes | pytest · FastAPI TestClient (38 testes que não chamam o Gemini) · GitHub Actions |
+| Testes | pytest · FastAPI TestClient (44 testes que não chamam o Gemini: API, validação, fallback e integridade do fluxo exportado) · GitHub Actions |
 | Infra (diferencial) | Docker · Docker Compose (API + n8n + túnel opcional para o WhatsApp) |
 
 ## 5. Funcionamento do sistema
@@ -376,7 +376,9 @@ As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [doc
 │   ├── schemas.py       # modelos Pydantic de entrada e saída
 │   ├── simulador.py     # classificador por regras (IA_MODO=simulado)
 │   └── config.py        # variáveis de ambiente
-├── tests/test_api.py    # 38 testes, sem chamar o Gemini
+├── tests/
+│   ├── test_api.py      # 38 testes da API, sem chamar o Gemini
+│   └── test_entrega.py  # 6 testes: fluxo do n8n íntegro, sem segredos, .env.example completo
 ├── n8n/workflow.json    # fluxo do n8n (22 nodes)
 ├── exemplos/
 │   ├── mensagens.json          # 13 mensagens de teste (formulário e WhatsApp)
