@@ -8,7 +8,8 @@ services:
     restart: unless-stopped
 
   n8n:
-    image: docker.n8n.io/n8nio/n8n:latest
+    # Versão fixa (a mesma usada nos testes do fluxo): "latest" pode trazer uma versão que muda os nodes.
+    image: docker.n8n.io/n8nio/n8n:2.49.6
     container_name: classificador-n8n
     ports:
       - "5678:5678"
@@ -24,7 +25,8 @@ services:
       - n8n_data:/home/node/.n8n
       - ./n8n:/workflows:ro
     depends_on:
-      - api
+      api:
+        condition: service_healthy  # espera o /health da API (HEALTHCHECK do Dockerfile)
     restart: unless-stopped
 
   # Opcional, só para receber mensagens reais do WhatsApp: cria um endereço público HTTPS
