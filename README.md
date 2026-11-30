@@ -321,7 +321,7 @@ Na demo ([demo/index.html](demo/index.html)), o botão **Testar chave e listar m
 
 As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [docs/prints/README.md](docs/prints/README.md).
 
-> **Como estes prints foram gerados:** n8n 2.49.6 rodando localmente (sem Docker, por isso a URL da API aparece como `http://127.0.0.1:8000`), com as 13 mensagens de [exemplos/](exemplos/) disparadas pelos scripts `enviar_exemplos.py` e `simular_whatsapp.py`. A API estava em `IA_MODO=simulado` (por isso `"origem": "simulado"`), e os seis nodes do Google (planilha e e-mails) estavam desativados por falta de credenciais: eles aparecem como *Deactivated* e só repassam os dados. A configuração de cada um continua visível nos prints.
+> **Como estes prints foram gerados:** n8n 2.49.6 rodando localmente (sem Docker, por isso a URL da API aparece como `http://127.0.0.1:8000`), com as 13 mensagens de [exemplos/](exemplos/) disparadas pelos scripts `enviar_exemplos.py` e `simular_whatsapp.py`. A planilha e os e-mails estavam ligados de verdade (credenciais OAuth do Google Sheets e do Gmail). A API estava em `IA_MODO=simulado` (por isso `"origem": "simulado"`), para não expor uma chave pessoal do Gemini num projeto de turma; com uma chave no `.env`, o mesmo fluxo usa o Gemini sem nenhuma mudança. O endereço de e-mail dos destinatários foi borrado nos prints.
 
 ### 7.1 Fluxo completo
 ![Fluxo completo no n8n](docs/prints/01-fluxo-completo.png)
@@ -333,7 +333,7 @@ As capturas ficam em [docs/prints/](docs/prints/), com os nomes listados em [doc
 | Mensagem do formulário (Ana, cobrança duplicada: financeiro, urgente, vai para revisão) | ![Execução iniciada pelo formulário](docs/prints/02-execucao-formulario.png) |
 | Mensagem do WhatsApp (Ivo, boleto pago no Pix: financeiro, alta) | ![Execução iniciada pelo WhatsApp](docs/prints/03-execucao-whatsapp.png) |
 
-Em verde, o caminho que cada mensagem percorreu. O formulário sai por *Responde ao cliente*; o WhatsApp, por *WhatsApp - Responde ao cliente*.
+Em verde, o caminho que cada mensagem percorreu: resposta ao cliente pelo mesmo canal, linha gravada na planilha, e-mail para o setor e, no caso urgente, o alerta de revisão humana.
 
 ### 7.3 Configuração dos nodes
 | Node | Print | O que mostra |
@@ -353,15 +353,17 @@ Em verde, o caminho que cada mensagem percorreu. O formulário sai por *Responde
 | Registra na planilha | ![](docs/prints/16-node-planilha.png) | Operação *Append Row*, aba `Atendimentos` e mapeamento das colunas. |
 | Precisa de revisão? | ![](docs/prints/17-node-precisa-revisao.png) | Condição `revisao_humana == true`. |
 | Roteia por setor | ![](docs/prints/18-node-roteia-setor.png) | Uma regra para cada setor. |
-| E-mail (setor) | ![](docs/prints/19-node-email.png) | Destinatário, assunto e corpo com expressões. |
+| E-mail (setor) | ![](docs/prints/19-node-email.png) | Destinatário (borrado), assunto e corpo com expressões; a saída mostra o e-mail enviado (`SENT`). |
 | WhatsApp - Verificação | ![](docs/prints/20-node-whatsapp-verificacao.png) | Conferência do token e devolução do desafio da Meta. No print, uma chamada com token errado é recusada com 403. |
 
 ### 7.4 Resultados
 | Etapa | Print |
 |---|---|
 | Saída da API (JSON validado), chamada pelo Swagger com uma mensagem informal de WhatsApp | ![](docs/prints/21-saida-api.png) |
+| Planilha **Atendimentos** com as 13 mensagens de exemplo (8 do formulário e 5 do WhatsApp) classificadas | ![](docs/prints/22-planilha.png) |
+| E-mails recebidos: um por setor (`[URGENTE]`, `[ALTA]`, `[MEDIA]`, `[BAIXA]`) e os alertas `[REVISÃO]` dos casos urgentes | ![](docs/prints/23-emails.png) |
 
-Os dados processados em cada etapa aparecem também nos painéis *Input* e *Output* dos prints da seção 7.3. Os prints da planilha preenchida, da caixa de e-mail e da conversa real no WhatsApp dependem das credenciais do Google e da Meta (seções 6.4 e 6.5) e ainda não foram incluídos.
+Os dados processados em cada etapa aparecem também nos painéis *Input* e *Output* dos prints da seção 7.3. A conversa real no WhatsApp depende de uma conta na Meta (seção 6.5) e não foi incluída: o ramo do WhatsApp foi exercitado com o simulador `exemplos/simular_whatsapp.py`, como mostram os prints 03, 06, 08 e 15.
 
 ---
 
